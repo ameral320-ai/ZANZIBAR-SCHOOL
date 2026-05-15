@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Zanzibar Schools Map | Teacher Directory</title>
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #eef2e6;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Header */
+        .app-header {
+            background: linear-gradient(135deg, #1e4a2f, #0f2e1d);
+            color: white;
+            padding: 0.8rem 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            z-index: 10;
+        }
+        .title h1 {
+            font-size: 1.4rem;
+            letter-spacing: 1px;
+        }
+        .title p {
+            font-size: 0.75rem;
+            opacity: 0.9;
+        }
+        .stats {
+            background: #e3b23c;
+            padding: 0.3rem 1rem;
+            border-radius: 40px;
+            font-weight: bold;
+            color: #1e3a2f;
+        }
+
+        /* Main container */
+        .main-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Map area */
+        .map-section {
+            flex: 3;
+            position: relative;
+            background: #cfd8c3;
+        }
+        #map {
+            height: 100%;
+            width: 100%;
+        }
+
+        /* Sidebar - Teacher list panel */
+        .info-panel {
+            flex: 1.2;
+            background: #fffef7;
+            border-left: 2px solid #e3b23c;
+            display: flex;
+            flex-direction: column;
+            box-shadow: -4px 0 15px rgba(0,0,0,0.05);
+            overflow-y: auto;
+        }
+        .panel-header {
+            background: #2c5a2e;
+            color: white;
+            padding: 1rem;
+            text-align: center;
+        }
+        .panel-header h2 {
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .school-name-head {
+            font-size: 1rem;
+            background: #e3b23c;
+            color: #1e3a2f;
+            padding: 0.3rem;
+            border-radius: 20px;
+            margin-top: 5px;
+        }
+        .teacher-list-container {
+            padding: 1rem;
+            flex: 1;
+        }
+        .teacher-card {
+            background: #f9f4e6;
+            border-left: 5px solid #e3b23c;
+            padding: 0.8rem;
+            margin-bottom: 0.8rem;
+            border-radius: 16px;
+            transition: 0.1s;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .teacher-name {
+            font-weight: bold;
+            font-size: 1rem;
+            color: #2c5a2e;
+        }
+        .teacher-subject {
+            font-size: 0.8rem;
+            color: #b87333;
+            margin-top: 4px;
+        }
+        .teacher-email {
+            font-size: 0.7rem;
+            color: #6f5b3a;
+            font-family: monospace;
+        }
+        .no-teachers {
+            color: #a57c4c;
+            font-style: italic;
+            text-align: center;
+            padding: 2rem;
+        }
+        .loading-placeholder {
+            color: #b87333;
+            text-align: center;
+            padding: 2rem;
+        }
+        .school-selector {
+            padding: 0.8rem;
+            border-bottom: 1px solid #e9e0ce;
+        }
+        .school-selector select {
+            width: 100%;
+            padding: 0.6rem;
+            border-radius: 30px;
+            border: 1px solid #cbbf9a;
+            background: white;
+            font-weight: bold;
+        }
+        .footer {
+            font-size: 0.7rem;
+            text-align: center;
+            padding: 0.5rem;
+            color: #7d6b48;
+            border-top: 1px solid #e3d9c6;
+        }
+        .popup-teacher-preview {
+            font-size: 0.75rem;
+            color: #2c5a2e;
+            font-weight: bold;
+        }
+        @media (max-width: 800px) {
+            .main-container { flex-direction: column; }
+            .info-panel { width: 100%; max-height: 40%; border-left: none; border-top: 2px solid #e3b23c; }
+            .map-section { min-height: 50%; }
+            .app-header { padding: 0.5rem 1rem; }
+        }
+        button {
+            background: #e3b23c;
+            border: none;
+            padding: 5px 12px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+<div class="app-header">
+    <div class="title">
+        <h1><i class="fas fa-map-marker-alt"></i> Zanzibar Schools Directory</h1>
+        <p>Unguja & Pemba | Click any school to view teachers</p>
+    </div>
+    <div class="stats">
+        <i class="fas fa-school"></i> <span id="schoolCount">0</span> Schools
+    </div>
+</div>
+<div class="main-container">
+    <div class="map-section">
+        <div id="map"></div>
+    </div>
+    <div class="info-panel">
+        <div class="panel-header">
+            <h2><i class="fas fa-chalkboard-user"></i> Teaching Staff</h2>
+            <div class="school-name-head" id="selectedSchoolName">Select a school on the map</div>
+        </div>
+        <div class="teacher-list-container" id="teacherListPanel">
+            <div class="loading-placeholder">
+                <i class="fas fa-info-circle"></i> Click any school marker to see teacher list
+            </div>
+        </div>
+        <div class="footer">
+            <i class="fas fa-database"></i> Real-time teacher directory • Competence Based Curriculum data
+        </div>
+    </div>
+</div>
+
+<script>
+    // ---------- ZANZIBAR SCHOOLS DATABASE (15 schools across regions with teacher lists) ----------
+    // Each school includes name, coordinates (lat,lng), and array of teachers (name, subject, email)
+    const schoolsData = [
+        {
+            id: 1,
+            name: "Muyuni Secondary School",
+            region: "Unguja South",
+            lat: -6.3107,
+            lng: 39.4265,
+            teachers: [
+                { name: "Fatma Ali Juma", subject: "Mathematics", email: "fatma.ali@muyuni.sc.tz" },
+                { name: "Hamza Mohammed Bakari", subject: "History & Civics", email: "hamza.bakari@muyuni.sc.tz" },
+                { name: "Asha Suleiman Hassan", subject: "Biology", email: "asha.hassan@muyuni.sc.tz" },
+                { name: "Khamis Othman Khamis", subject: "Kiswahili", email: "kothman@muyuni.sc.tz" }
+            ]
+        },
+        {
+            id: 2,
+            name: "Mkunazini High School",
+            region: "Unguja Urban West",
+            lat: -6.1631,
+            lng: 39.1876,
+            teachers: [
+                { name: "Zainab Abdallah", subject: "Chemistry", email: "zainab.abd@mkunazini.sch.tz" },
+                { name: "Salim Haji Mbarouk", subject: "Physics", email: "salim.mbarouk@mkunazini.sch.tz" },
+                { name: "Mwanahamisi Makame", subject: "English", email: "mwanamakame@mkunazini.sch.tz" }
+            ]
+        },
+        {
+            id: 3,
+            name: "Michenzani Girls Secondary",
+            region: "Unguja Urban",
+            lat: -6.1624,
+            lng: 39.2069,
+            teachers: [
+                { name: "Rukia Mzee Haji", subject: "Geography", email: "rukia.mzee@michenzani.tz" },
+                { name: "Amina Kombo Khamis", subject: "Arabic", email: "amina.kombo@michenzani.tz" }
+            ]
+        },
+        {
+            id: 4,
+            name: "Kizimkazi Primary School",
+            region: "Unguja South",
+            lat: -6.4353,
+            lng: 39.4631,
+            teachers: [
+                { name: "Hassan Suleiman Maalim", subject: "Science", email: "hassan.maalim@kizimkazi.tz" },
+                { name: "Mwanaidi Omar", subject: "Social Studies", email: "mwanaidi.omar@kizimkazi.tz" },
+                { name: "Juma Abdallah Khatib", subject: "Mathematics", email: "juma.khatib@kizimkazi.tz" }
+            ]
+        },
+        {
+            id: 5,
+            name: "Makunduchi Academy",
+            region: "Unguja South",
+            lat: -6.4139,
+            lng: 39.5625,
+            teachers: [
+                { name: "Salama Mwinyi Khamis", subject: "English", email: "salama.mwinyi@makunduchi.ac.tz" },
+                { name: "Khamis Bakari", subject: "Kiswahili", email: "kbakari@makunduchi.tz" }
+            ]
+        },
+        {
+            id: 6,
+            name: "Chake Chake Boys High",
+            region: "Pemba North",
+            lat: -5.2467,
+            lng: 39.7640,
+            teachers: [
+                { name: "Ali Said Kombo", subject: "Physics", email: "ali.said@chakeboys.tz" },
+                { name: "Rashid Abdallah Suleiman", subject: "Chemistry", email: "rashid.suleiman@chakeboys.tz" },
+                { name: "Yusuf Mohammed", subject: "Biology", email: "yusuf.mohammed@chakeboys.tz" }
+            ]
+        },
+        {
+            id: 7,
+            name: "Wete Secondary School",
+            region: "Pemba North",
+            lat: -5.0558,
+            lng: 39.7526,
+            teachers: [
+                { name: "Aisha Khamis Kombo", subject: "Mathematics", email: "aisha.khamis@wete.sc.tz" },
+                { name: "Mbarouk Mwinyi", subject: "Geography", email: "mbarouk@wete.sc.tz" }
+            ]
+        },
+        {
+            id: 8,
+            name: "Mkoani Institute",
+            region: "Pemba South",
+            lat: -5.3422,
+            lng: 39.6496,
+            teachers: [
+                { name: "Mwinyi Salim", subject: "ICT", email: "msalim@mkoaniinst.tz" },
+                { name: "Fatma Suleiman", subject: "English Literature", email: "fatma.s@mkoani.tz" }
+            ]
+        },
+        {
+            id: 9,
+            name: "Fuoni Secondary School",
+            region: "Unguja Urban",
+            lat: -6.1948,
+            lng: 39.2584,
+            teachers: [
+                { name: "Hamida Mohamed", subject: "History", email: "hamida.mohamed@fuoni.sc.tz" },
+                { name: "Said Othman", subject: "Civics", email: "said.othman@fuoni.tz" }
+            ]
+        },
+        {
+            id: 10,
+            name: "Kiwengwa International School",
+            region: "Unguja North",
+            lat: -5.9931,
+            lng: 39.3750,
+            teachers: [
+                { name: "Lydia Kimaro", subject: "Mathematics", email: "lydia.kimaro@kiwengwa.tz" },
+                { name: "James Mwita", subject: "Science", email: "james.m@kiwengwa.tz" },
+                { name: "Aisha Rashid", subject: "English", email: "aisha.r@kiwengwa.tz" }
+            ]
+        },
+        {
+            id: 11,
+            name: "Nungwi Community School",
+            region: "Unguja North",
+            lat: -5.7265,
+            lng: 39.2986,
+            teachers: [
+                { name: "Mariam Khamis", subject: "Kiswahili", email: "mariam@nungwi.com.tz" },
+                { name: "Juma Mzee", subject: "Arabic", email: "juma.mzee@nungwi.tz" }
+            ]
+        },
+        {
+            id: 12,
+            name: "Mtoni Secondary School",
+            region: "Unguja Urban West",
+            lat: -6.1434,
+            lng: 39.2125,
+            teachers: [
+                { name: "Khadija Abdallah", subject: "Biology", email: "khadija.abd@mtoni.tz" },
+                { name: "Hassan Mwinyi", subject: "Chemistry", email: "hassan.mwinyi@mtoni.tz" },
+                { name: "Safiya Omari", subject: "Geography", email: "safiya.omari@mtoni.tz" }
+            ]
+        },
+        {
+            id: 13,
+            name: "Mwera High School",
+            region: "Unguja South",
+            lat: -6.2304,
+            lng: 39.5105,
+            teachers: [
+                { name: "Iddi Masoud", subject: "Physics", email: "iddi.masoud@mwera.sc.tz" },
+                { name: "Zuleikha Khamis", subject: "Kiswahili", email: "zuleikha@mwera.tz" }
+            ]
+        },
+        {
+            id: 14,
+            name: "Micheweni Secondary",
+            region: "Pemba North",
+            lat: -4.9875,
+            lng: 39.7692,
+            teachers: [
+                { name: "Salum Rashid", subject: "Mathematics", email: "salum.r@micheweni.tz" },
+                { name: "Mwanahamisi Mbarouk", subject: "English", email: "mwanahamisi@micheweni.tz" }
+            ]
+        },
+        {
+            id: 15,
+            name: "Chwaka Secondary School",
+            region: "Unguja South",
+            lat: -6.1421,
+            lng: 39.4682,
+            teachers: [
+                { name: "Mwinyi Khamis Othman", subject: "Civics", email: "mwinyi@chwaka.sc.tz" },
+                { name: "Salama Hassan", subject: "History", email: "salama.hassan@chwaka.tz" },
+                { name: "Rajab Suleiman", subject: "Biology", email: "rajab.s@chwaka.tz" }
+            ]
+        }
+    ];
+
+    // Initialize Map (centered on Zanzibar)
+    const map = L.map('map').setView([-6.165, 39.198], 9.5);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> & contributors | Zanzibar Schools',
+        subdomains: 'abcd',
+        maxZoom: 18,
+        minZoom: 7
+    }).addTo(map);
+
+    // Custom school icon
+    const schoolIcon = L.divIcon({
+        html: '<i class="fas fa-school" style="font-size: 24px; color: #b87333; text-shadow: 0 0 2px white;"></i>',
+        iconSize: [28, 28],
+        popupAnchor: [0, -12],
+        className: 'custom-school-marker'
+    });
+
+    let markersLayer = {};
+    let activePopup = null;
+
+    // Function to render teacher list in sidebar
+    function displayTeacherList(school) {
+        const panelDiv = document.getElementById('teacherListPanel');
+        const schoolNameSpan = document.getElementById('selectedSchoolName');
+        if (!school) {
+            schoolNameSpan.innerText = "Select a school on the map";
+            panelDiv.innerHTML = `<div class="loading-placeholder"><i class="fas fa-graduation-cap"></i> Click any school marker to see teachers</div>`;
+            return;
+        }
+        schoolNameSpan.innerText = school.name + "  (" + school.region + ")";
+        
+        if (!school.teachers || school.teachers.length === 0) {
+            panelDiv.innerHTML = `<div class="no-teachers"><i class="fas fa-chalkboard"></i> No teacher records found for this school.</div>`;
+            return;
+        }
+        
+        let html = `<div style="margin-bottom: 8px;"><i class="fas fa-users"></i> <strong>${school.teachers.length} Educator(s)</strong></div>`;
+        school.teachers.forEach(teacher => {
+            html += `
+                <div class="teacher-card">
+                    <div class="teacher-name"><i class="fas fa-user-graduate"></i> ${escapeHtml(teacher.name)}</div>
+                    <div class="teacher-subject"><i class="fas fa-book-open"></i> ${escapeHtml(teacher.subject)}</div>
+                    <div class="teacher-email"><i class="fas fa-envelope"></i> ${escapeHtml(teacher.email)}</div>
+                </div>
+            `;
+        });
+        panelDiv.innerHTML = html;
+    }
+
+    // Simple escape
+    function escapeHtml(str) {
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+
+    // Add markers for all schools
+    schoolsData.forEach(school => {
+        const marker = L.marker([school.lat, school.lng], { icon: schoolIcon }).addTo(map);
+        // Bind popup with school name and quick preview
+        const previewText = `<b>${school.name}</b><br><span class="popup-teacher-preview"><i class="fas fa-chalkboard-user"></i> ${school.teachers.length} teachers<br>Click to view full staff</span>`;
+        marker.bindPopup(previewText);
+        
+        marker.on('popupopen', () => {
+            displayTeacherList(school);
+        });
+        
+        // Also on click (in case popup closed and click again)
+        marker.on('click', () => {
+            displayTeacherList(school);
+        });
+        
+        markersLayer[school.id] = { marker, school };
+    });
+
+    // update school count
+    document.getElementById('schoolCount').innerText = schoolsData.length;
+
+    // Also add a dropdown school selector for easier navigation
+    // Create select element inside info panel header?
+    const panelHeader = document.querySelector('.panel-header');
+    const selectContainer = document.createElement('div');
+    selectContainer.className = 'school-selector';
+    selectContainer.innerHTML = `
+        <label style="font-size:0.8rem; color: #ffebc2;"><i class="fas fa-search"></i> Jump to school:</label>
+        <select id="schoolJumpSelect">
+            <option value="">-- Choose School --</option>
+            ${schoolsData.map(school => `<option value="${school.id}">${school.name} (${school.region})</option>`).join('')}
+        </select>
+    `;
+    panelHeader.insertAdjacentElement('afterend', selectContainer);
+    
+    const jumpSelect = document.getElementById('schoolJumpSelect');
+    jumpSelect.addEventListener('change', (e) => {
+        const schoolId = parseInt(e.target.value);
+        if (!schoolId) return;
+        const found = schoolsData.find(s => s.id === schoolId);
+        if (found && markersLayer[found.id]) {
+            const { marker, school } = markersLayer[found.id];
+            map.setView([school.lat, school.lng], 14);
+            marker.openPopup();
+            displayTeacherList(school);
+            jumpSelect.value = ""; // reset
+        }
+    });
+
+    // default - display first school as initial info? we just show placeholder.
+    // Add a default welcome marker info
+    map.on('load', () => {
+        const firstSchool = schoolsData[0];
+        if(firstSchool) {
+            // just set friendly message
+            document.getElementById('teacherListPanel').innerHTML = `<div class="loading-placeholder"><i class="fas fa-map-pin"></i> 📍 Click any school marker to see teacher lists (${schoolsData.length} schools available)</div>`;
+        }
+    });
+
+    // Also add a little cluster free beautification, but ensure all markers visible
+    // Bound to include all schools
+    const bounds = L.latLngBounds();
+    schoolsData.forEach(s => bounds.extend([s.lat, s.lng]));
+    map.fitBounds(bounds.pad(0.2));
+    
+    // additional style for leaflet popup
+    const style = document.createElement('style');
+    style.textContent = `
+        .custom-school-marker {
+            background: transparent;
+            border: none;
+        }
+        .leaflet-popup-content-wrapper {
+            background: #2c5a2e;
+            color: white;
+            border-radius: 12px;
+        }
+        .leaflet-popup-tip {
+            background: #2c5a2e;
+        }
+        .leaflet-popup-content {
+            font-weight: bold;
+        }
+        .popup-teacher-preview {
+            color: #ffe0a3;
+        }
+    `;
+    document.head.appendChild(style);
+    
+    // Provide an additional summary for competence based curriculum (Form one relevance)
+    console.log("Zanzibar Schools Map - Teacher directory ready. CBC alignment: Real-time staff info for each school.");
+    
+    // Mobile adjustment responsive map
+    window.addEventListener('resize', () => {
+        setTimeout(() => map.invalidateSize(), 100);
+    });
+    
+    // if teacher list not loaded initially, show help
+    if (!document.querySelector('#teacherListPanel .teacher-card')) {
+        // already placeholder
+    }
+    
+    // Also allow to click on a marker even if popup closed from sidebar selection?
+    // Already set on marker click: displayTeacherList(school)
+    // Provide an extra feature: simulate a "first school preview"
+    // To make app more user-friendly, add button to show any random school? optional but good.
+    const randomTip = document.createElement('div');
+    randomTip.style.position = 'absolute';
+    randomTip.style.bottom = '20px';
+    randomTip.style.left = '20px';
+    randomTip.style.zIndex = '1000';
+    randomTip.style.background = 'rgba(30, 58, 35, 0.85)';
+    randomTip.style.color = 'white';
+    randomTip.style.padding = '6px 12px';
+    randomTip.style.borderRadius = '30px';
+    randomTip.style.fontSize = '0.75rem';
+    randomTip.style.backdropFilter = 'blur(4px)';
+    randomTip.innerHTML = '<i class="fas fa-info-circle"></i> Click any school on map → view teachers';
+    document.querySelector('.map-section').style.position = 'relative';
+    document.querySelector('.map-section').appendChild(randomTip);
+</script>
+</body>
+</html>
